@@ -3,12 +3,19 @@
 ## Why this exists
 
 The Sagemcom SAX1V1K router that Spectrum provides does not support NAT hairpin
-(loopback). LAN devices trying to reach `airmon.utoker.com`
-hit the Pi's public IP, the router refuses to loop it back, and the connection dies
-with `ERR_CONNECTION_REFUSED`. External clients on the internet are unaffected.
+(loopback). Before the Cloudflare proxy, LAN devices resolved
+`airmon.utoker.com` to the Pi's public IP, the router refused to loop the
+connection back, and it died with `ERR_CONNECTION_REFUSED`. External clients
+were never affected. The DNS rewrite described here was added to fix that.
 
-The fix: run AdGuard Home on the Pi as an authoritative resolver for the LAN. It
-forwards most queries to upstream resolvers (`1.1.1.1`, `9.9.9.9`), but overrides
+With the record proxied through Cloudflare (see [dns.md](dns.md)), that failure
+no longer happens: the name resolves to a Cloudflare edge IP, so nothing has to
+loop back. The rewrite is still active, and it stays for two reasons: LAN
+devices reach the Pi directly, and the dashboard keeps working when the
+internet connection is down.
+
+How it works: AdGuard Home runs on the Pi as an authoritative resolver for the
+LAN. It forwards most queries to upstream resolvers (`1.1.1.1`, `9.9.9.9`), but overrides
 `airmon.utoker.com` to `192.168.1.15` so LAN clients hit the Pi directly with no
 hairpin needed.
 
