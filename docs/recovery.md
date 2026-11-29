@@ -355,8 +355,15 @@ sudo tar czf ~/homeassistant-$(date +%F).tar.gz -C /srv/data/homeassistant .
 sudo docker compose -f /opt/homelab/homeassistant/compose.yaml start
 ```
 
-HA packages are copied from this repo (`homeassistant/packages/`) to
-`/srv/data/homeassistant/packages/`, so edit them here, not on the Pi.
+HA packages live in `/srv/data/homeassistant/packages/`. This repo holds one
+of them, `homeassistant/packages/airmon.yaml` (the airmon sensors), so edit
+that one here, not on the Pi. Personal automations are kept outside this
+public repo, on the workstation at
+`~/Projects/homelab-private/homeassistant/packages/`. Copy them to the Pi and
+install them into the same directory. The nightly Home Assistant tarball
+includes the whole packages directory, so a restore from backup brings all of
+them back.
+
 Everything else in `/srv/data/homeassistant`, including `.storage/`, belongs to
 HA and its UI. If the config was lost, let HA create a fresh
 `configuration.yaml`, then add the key that loads the packages:
@@ -366,7 +373,8 @@ homeassistant:
   packages: !include_dir_named packages
 ```
 
-To apply a new or changed package:
+To apply a new or changed package (shown for the one in this repo; for the
+personal ones, point the second line at wherever you copied them on the Pi):
 
 ```bash
 sudo install -D -m 0644 -t /srv/data/homeassistant/packages \
