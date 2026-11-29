@@ -21,9 +21,8 @@ origin IP). Records marked **grey** are DNS-only.
 
 **utoker.com mail (iCloud+ Custom Email Domain, added 2026-11-12)**
 
-`umut@utoker.com` is hosted by iCloud Mail. iCloud is the only service that
-sends as @utoker.com. The `email` line in the Caddyfile is just the Let's
-Encrypt contact address and sends nothing.
+Mail for utoker.com is hosted by iCloud Mail. iCloud is the only service that
+sends as @utoker.com.
 
 | Type  | Name                       | Content                                       | Proxy | TTL  |
 |-------|----------------------------|-----------------------------------------------|-------|------|

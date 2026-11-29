@@ -4,13 +4,19 @@ Tailscale puts the Pi and Umut's iPhone on a private network (a "tailnet"), so
 the phone reaches LAN-only services from anywhere without opening router ports
 or adding anything to Cloudflare. Two things use it:
 
-- **Home Assistant** at `http://100.125.120.116:8123`. The HA iOS app's external
+- **Home Assistant** at `http://100.x.y.z:8123`. The HA iOS app's external
   URL points there.
 - **AdGuard Home** as the phone's DNS whenever Tailscale is connected, so ads and
   trackers are blocked on cellular and other networks too.
 
-The tailnet uses Apple sign-in, has MagicDNS on (suffix `taile9c216.ts.net`),
-and runs on Tailscale's free personal plan. Set up 2026-11-10.
+`100.x.y.z` stands for the Pi's tailnet address everywhere in this file, and
+`<tailnet-name>` for the tailnet's name. The real values stay out of this repo:
+`tailscale ip -4` on the Pi prints the address, and the admin console's DNS
+page shows the name.
+
+The tailnet uses Apple sign-in, has MagicDNS on (suffix
+`<tailnet-name>.ts.net`), and runs on Tailscale's free personal plan. Set up
+2026-11-10.
 
 ## Install on the Pi
 
@@ -46,10 +52,10 @@ AdGuard already binds `0.0.0.0:53`, so it needs no change.
 
 - **Machines → airmon → Disable key expiry.** Without it the Pi drops off the
   tailnet every 180 days.
-- **DNS → Nameservers → Custom → `100.125.120.116`**, with **Override local
+- **DNS → Nameservers → Custom → `100.x.y.z`**, with **Override local
   DNS** on. Every tailnet device then sends its DNS lookups to AdGuard.
 
-Check from the Pi: `sudo tailscale dns status` lists `100.125.120.116` under
+Check from the Pi: `sudo tailscale dns status` lists `100.x.y.z` under
 Resolvers, and `sudo tcpdump -n -i tailscale0 udp port 53` shows the phone's
 queries arriving.
 
@@ -58,7 +64,7 @@ queries arriving.
 - Tailscale app signed in to the same account. Leave it connected all the time
   for ad blocking everywhere.
 - HA app → Settings → Companion App → server: external URL
-  `http://100.125.120.116:8123`; internal URL `http://192.168.1.15:8123` with the
+  `http://100.x.y.z:8123`; internal URL `http://192.168.1.15:8123` with the
   home Wi-Fi SSID.
 
 If the Pi is down, the phone's DNS fails while Tailscale is connected, so
@@ -72,4 +78,6 @@ A fresh OS install is a new Tailscale machine with a new `100.x` address. After
 1. Remove the old `airmon` from the admin console and disable key expiry on the
    new one.
 2. Update the DNS nameserver and the HA app's external URL to the new address.
-3. Update this file.
+
+This file needs no update: it uses placeholders, and the new address should
+stay out of it too.

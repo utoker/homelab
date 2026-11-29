@@ -20,8 +20,11 @@ LAN device → asks Pi (192.168.1.15:53) for airmon.utoker.com
                 → LAN device connects directly to Pi over LAN
                 → Caddy serves valid TLS cert (issued for airmon.utoker.com)
 
-External device → asks Porkbun for airmon.utoker.com
-                → returns 173.169.196.172 (Pi's public IP, kept in sync by DDNS)
+External device → asks Cloudflare for airmon.utoker.com
+                → returns a Cloudflare edge IP (the record is proxied, so the
+                  Pi's public IP is never in a DNS answer)
+                → Cloudflare connects to the Pi's public IP, which DDNS keeps
+                  current in the record
                 → traffic hits Spectrum router → forwarded to Pi
 ```
 
