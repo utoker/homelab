@@ -43,7 +43,7 @@ final dump is in `/srv/data/archive/coldtrace/`, and restoring means git history
    │  /srv/data/airmon/          SQLite (buffer + server)│
    │  /srv/data/backups/         nightly dumps (mirrored to R2)│
    │  /srv/data/archive/         final ColdTrace dump    │
-   │  /srv/data/homeassistant/   HA config, not backed up│
+   │  /srv/data/homeassistant/   HA config, backed up    │
    │    packages/airmon.yaml     copied from this repo   │
    │                                                     │
    └─────────────────────────────────────────────────────┘
@@ -72,6 +72,22 @@ homelab/
 - [docs/recovery.md](docs/recovery.md) — rebuild the Pi from scratch, backups, R2 lifecycle, retention timers
 - [docs/monitoring.md](docs/monitoring.md) — healthchecks.io dead-man's switch, persistent logs, what to do when it alerts
 - [docs/tailscale.md](docs/tailscale.md) — Tailscale: Home Assistant and AdGuard ad blocking on the phone away from home
+
+## Backups
+
+`homelab-backup.timer` runs [scripts/backup.sh](scripts/backup.sh) nightly at
+03:15. Each run writes three files to `/srv/data/backups/` and copies them to
+Cloudflare R2:
+
+| File | Contents | Encryption |
+|------|----------|------------|
+| `server-<stamp>.db.gz` | airmon sensor database snapshot | none, gzip only |
+| `secrets-<stamp>.tar.gz.gpg` | `/etc/homelab` env files, rclone config, Caddy cert state | GPG, symmetric AES256 |
+| `homeassistant-<stamp>.tar.gz.gpg` | Home Assistant config, including `.storage/` | GPG, symmetric AES256 |
+
+Only the secrets and Home Assistant tarballs are GPG-encrypted. The sensor
+database snapshot is gzip only, both on the Pi and in R2. Local copies are
+pruned after 14 days. Restore steps are in [docs/recovery.md](docs/recovery.md).
 
 ## Secrets
 
