@@ -51,6 +51,28 @@ house circuit all look the same from outside: silence, then an email.
 The ping URL is a secret in the weak sense (anyone holding it can fake "up"),
 so it lives in `/etc/homelab/` and is included in the encrypted secrets tarball.
 
+### The cloud replica's check
+
+airmon keeps a read-only copy of its dashboard on AWS (see
+`docs/cloud-replica.md` in the airmon repo). Every 5 minutes
+`airmon-replicator.timer` runs airmon's `python -m app.replicate`, which
+pushes the minute and hour buckets that changed to DynamoDB. A second check
+watches it:
+
+- Check `airmon-replicator`: **Simple** schedule, **Period 5 minutes**,
+  **Grace 20 minutes**. Its ping URL is `HC_PING_URL_REPLICATOR` in the same
+  `/etc/homelab/healthchecks.env`.
+- The unit pings it from `ExecStartPost`, which only runs when the push
+  exited 0. A pass that found nothing new to push also exits 0 and pings:
+  whether readings are arriving is the `airmon` check's job, and this one
+  only says the replica is being kept up to date.
+- If it alerts while `airmon` is green, the Pi is fine and the push is
+  failing. `journalctl -u airmon-replicator -n 20` has the reason: the AWS
+  error (an expired or deleted key, a throttled table) or a network error.
+  Nothing is lost meanwhile. The replicator keeps its place and pushes
+  everything it missed on the next pass that works.
+- If both alert, start with `airmon`.
+
 ## 2. Persistent logs
 
 Raspberry Pi OS ships `/usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf`

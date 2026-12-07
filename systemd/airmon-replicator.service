@@ -1,0 +1,33 @@
+[Unit]
+Description=airmon cloud replica: push minute and hour buckets to DynamoDB
+After=network-online.target airmon-server.service
+Wants=network-online.target
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+User=umut
+Group=umut
+WorkingDirectory=/home/umut/airmon-server
+Environment=AIRMON_DB_PATH=/srv/data/airmon/server.db
+# The replicator's own state: its watermark. Not backed up. Without it the
+# next pass starts from now, and a backfill pushes the rest again.
+Environment=AIRMON_REPLICA_STATE=/srv/data/airmon/replicator.db
+Environment=AIRMON_DYNAMODB_TABLE=airmon-replica
+Environment=AWS_REGION=us-east-1
+# Minute items expire in DynamoDB after this many days. Keep it equal to
+# AIRMON_TIER_MINUTE_DAYS in airmon-maintenance.service.
+Environment=AIRMON_TIER_MINUTE_DAYS=90
+# AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY of the IAM user
+# airmon-replicator, which may write items to that table and nothing else.
+EnvironmentFile=/etc/homelab/aws-replicator.env
+# HC_PING_URL_REPLICATOR
+EnvironmentFile=/etc/homelab/healthchecks.env
+ExecStart=/home/umut/airmon-server/.venv/bin/python -m app.replicate
+# Runs only when the pass above exited 0, so the pings stop when pushes fail
+# and healthchecks.io alerts. The "-" keeps a failed ping from marking a
+# successful push as failed.
+ExecStartPost=-/usr/bin/curl -fsS -m 10 --retry 3 -o /dev/null ${HC_PING_URL_REPLICATOR}
+# A pass takes seconds. After a long outage it can have two weeks of buckets
+# to push at 15 a second, which is about 25 minutes.
+TimeoutStartSec=45min

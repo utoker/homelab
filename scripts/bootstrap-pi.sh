@@ -132,5 +132,8 @@ Bootstrap done. Next:
      step in backup.sh is skipped. See docs/recovery.md section 6.
   7. Create /etc/homelab/healthchecks.env (see docs/monitoring.md), then:
        systemctl enable --now homelab-healthcheck.timer
+  8. Create /etc/homelab/aws-replicator.env (see docs/recovery.md section 12),
+     then:
+       systemctl enable --now airmon-replicator.timer
 
 EOF
