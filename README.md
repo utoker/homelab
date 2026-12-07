@@ -39,6 +39,7 @@ final dump is in `/srv/data/archive/coldtrace/`, and restoring means git history
    │  homelab-ddns.timer         Cloudflare DDNS every 5 min│
    │  homelab-backup.timer       nightly 03:15, mirrors to R2│
    │  airmon-maintenance.timer   daily 03:45, tiered downsample│
+   │  airmon-replicator.timer    every 5 min, pushes to AWS  │
    │                                                     │
    │  /srv/data/airmon/          SQLite (buffer + server)│
    │  /srv/data/backups/         nightly dumps (mirrored to R2)│
@@ -94,7 +95,8 @@ pruned after 14 days. Restore steps are in [docs/recovery.md](docs/recovery.md).
 Never committed. Live on the Pi only, `mode 0600`, owner `root`:
 
 - `/etc/homelab/cloudflare.env` — Cloudflare API token + zone/record IDs for DDNS
-- `/etc/homelab/healthchecks.env` — healthchecks.io ping URL for the airmon check
+- `/etc/homelab/healthchecks.env` — healthchecks.io ping URLs for the airmon and airmon-replicator checks
+- `/etc/homelab/aws-replicator.env` — AWS access key of the IAM user that writes airmon's cloud replica (not in the backup, see [docs/recovery.md](docs/recovery.md) section 12)
 
 ## One-time bootstrap
 

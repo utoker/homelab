@@ -282,6 +282,8 @@ sudo systemctl enable --now \
     homelab-ddns.timer
 ```
 
+`airmon-replicator.timer` is enabled in section 12, once its key is in place.
+
 ## 9. Verify
 
 ```bash
@@ -382,3 +384,70 @@ sudo install -D -m 0644 -t /srv/data/homeassistant/packages \
 sudo docker exec homeassistant python -m homeassistant --script check_config --config /config
 sudo docker restart homeassistant
 ```
+
+## 12. airmon's cloud replica
+
+`airmon-replicator.timer` pushes airmon's minute and hour buckets to a
+DynamoDB table on AWS every 5 minutes (`docs/cloud-replica.md` in the airmon
+repo has the design). On the Pi it needs three things:
+
+- **The code.** `app/replicate.py`, which arrives with the normal airmon
+  deploy. It uses the server's venv and needs nothing installed.
+- **The units.** `systemd/airmon-replicator.service` and `.timer`, installed
+  by `bootstrap-pi.sh` like the others.
+- **The key.** `/etc/homelab/aws-replicator.env`, holding
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the IAM user
+  `airmon-replicator`. That user may write items to the replica's table and
+  nothing else.
+
+The key file is deliberately **not** in the nightly secrets tarball, so the
+secret exists in one place. After a rebuild, make a new key instead of
+restoring the old one. From a workstation signed in to AWS as an admin, with
+SSH access to the Pi:
+
+```bash
+# Remove the old key first (a user can hold two at most).
+aws iam list-access-keys --user-name airmon-replicator
+aws iam delete-access-key --user-name airmon-replicator --access-key-id <old id>
+
+# Create the new one and send it straight into the root-only file on the Pi.
+# The secret is never shown, and AWS cannot show it again later.
+aws iam create-access-key --user-name airmon-replicator \
+    --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text \
+  | ssh airmon 'IFS="$(printf "\t")" read -r id secret &&
+      printf "AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n" "$id" "$secret" \
+      | sudo install -m 0600 -o root -g root /dev/stdin /etc/homelab/aws-replicator.env'
+```
+
+The same steps rotate the key, which is due once a year. The current key was
+created on 2026-12-07.
+
+Then, on the Pi:
+
+```bash
+sudo systemctl enable --now airmon-replicator.timer
+journalctl -u airmon-replicator -n 5 --no-pager   # expect "pass done"
+```
+
+The replicator's place is kept in `/srv/data/airmon/replicator.db`, which is
+not backed up either. Without it, the first pass starts from now. To push
+everything `server.db` holds, old and new, run a backfill once. It writes 15
+buckets a second, takes two to three hours for a full database, can be
+interrupted and started again, and never replaces a bucket in the cloud with
+one that counts fewer readings:
+
+```bash
+sudo systemd-run --unit=airmon-replicator-backfill --uid=umut --gid=umut \
+    --working-directory=/home/umut/airmon-server \
+    -p EnvironmentFile=/etc/homelab/aws-replicator.env \
+    -E AIRMON_DB_PATH=/srv/data/airmon/server.db \
+    -E AIRMON_REPLICA_STATE=/srv/data/airmon/replicator.db \
+    -E AIRMON_DYNAMODB_TABLE=airmon-replica -E AWS_REGION=us-east-1 \
+    -E AIRMON_TIER_MINUTE_DAYS=90 \
+    /home/umut/airmon-server/.venv/bin/python -m app.replicate --backfill
+journalctl -u airmon-replicator-backfill -f
+```
+
+After restoring `server.db` from a snapshot, run that backfill too. The
+cloud may hold newer buckets than the snapshot; they stay, because the Pi no
+longer has anything to replace them with.
