@@ -18,6 +18,30 @@ origin IP). Records marked **grey** are DNS-only.
 | A     | utoker.com        | 76.76.21.21            | grey    | 600  |
 | A     | airmon.utoker.com | Pi public IP (DDNS)    | orange  | auto |
 | CNAME | www.utoker.com    | cname.vercel-dns.com   | grey    | 600  |
+| CNAME | cloud.airmon.utoker.com | d3uh7rt73ve11j.cloudfront.net | grey | auto |
+| CNAME | _573d...cloud.airmon.utoker.com | _88f8...acm-validations.aws | grey | auto |
+
+**cloud.airmon.utoker.com (added 2026-12-07)**
+
+The last two records belong to airmon's cloud replica, a read-only copy of
+the dashboard on AWS (`docs/cloud-replica.md` and `infra/README.md` in the
+airmon repo). The Pi does not serve this name and DDNS does not touch it.
+
+- `cloud.airmon.utoker.com` points at the replica's CloudFront distribution.
+- The `_573d...` record proves to AWS that the domain's owner asked for the
+  hostname's certificate. **Do not delete it.** AWS checks it again at every
+  renewal, and without it the certificate expires. Its full name and value
+  come from `terraform output certificate_validation_records` in airmon's
+  `infra/`.
+
+Both must stay **grey**. Cloudflare's free certificate covers `utoker.com`
+and `*.utoker.com`, which does not include a name two levels down, and
+CloudFront serves its own certificate for the hostname. Proxied, the name
+would fail TLS at Cloudflare's edge.
+
+They were created through the API with the Pi's DDNS token
+(`/etc/homelab/cloudflare.env`), with `curl` run on the Pi so the token never
+left it. The command is in airmon's `infra/README.md`.
 
 **utoker.com mail (iCloud+ Custom Email Domain, added 2026-11-12)**
 
