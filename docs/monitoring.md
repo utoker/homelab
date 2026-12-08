@@ -13,8 +13,14 @@ healthchecks.io **only if**:
 
 - a reading landed in `server.db` in the last 2 minutes (sensors, agent, server
   and SSD all working), and
-- `https://airmon.utoker.com/api/health` returns 200 through Cloudflare (DNS,
-  proxy, router port-forward and Caddy all working).
+- `https://airmon.utoker.com/api/health` returns 200 through Cloudflare, and
+  the answer is the Pi's own (DNS, proxy, router port-forward and Caddy all
+  working).
+  - Since 2026-12-08 a Cloudflare Worker answers at that address from
+    airmon's cloud replica when the Pi does not (`docs/dns.md`), so a 200
+    alone no longer proves the path to the Pi. The replica's answers carry
+    an `X-Airmon-Source` header, and the script counts one of those as a
+    failure: "was answered by the cloud replica, not by the Pi".
 
 If either fails, the reason goes to the check's `/log` endpoint (visible in the
 healthchecks.io event list) and no ping is sent. If pings stop for longer than

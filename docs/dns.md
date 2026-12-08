@@ -43,6 +43,25 @@ They were created through the API with the Pi's DDNS token
 (`/etc/homelab/cloudflare.env`), with `curl` run on the Pi so the token never
 left it. The command is in airmon's `infra/README.md`.
 
+**airmon.utoker.com failover (added 2026-12-08)**
+
+A Cloudflare Worker, `airmon-failover`, runs on the route
+`airmon.utoker.com/*`. It passes each request to the Pi and, when the Pi
+does not answer, returns the cloud replica's answer for the same path. Its
+code, limits and deploy script are in the airmon repo (`worker/README.md`).
+
+- The `airmon.utoker.com` record must stay **orange**. A Worker route only
+  sees proxied traffic.
+- The route is set to fail open: past the free plan's 100,000 Worker
+  requests a day, requests go to the Pi as if the Worker were not there.
+- It is deployed with the Pi's token (below), by `worker/deploy.sh` in the
+  airmon repo, which makes its API calls on the Pi over SSH.
+- Devices that use the Pi's own DNS (the home LAN) never pass through it:
+  they resolve the name to the Pi's LAN address (`docs/dns-lan.md`) and get
+  no failover.
+- `scripts/healthcheck.sh` does not accept the replica's answer as proof
+  that the Pi is reachable (`docs/monitoring.md`).
+
 **utoker.com mail (iCloud+ Custom Email Domain, added 2026-11-12)**
 
 Mail for utoker.com is hosted by iCloud Mail. iCloud is the only service that
@@ -110,8 +129,17 @@ directly.
    **Zone Resources**: Include → Specific zone → `utoker.com`. Do NOT use
    "All zones" — the DDNS process should only be able to touch this zone.
 
-   **Client IP filter**: your home public IP. Set a long TTL (multi-year is fine
-   with the IP filter; the practical blast radius is zero from anywhere else).
+   **Client IP filter**: leave it empty. The Pi reaches Cloudflare over IPv6,
+   not over the home IPv4 address, and the home address changes, which is
+   the reason DDNS exists. With a filter set, every DDNS run failed with a
+   401 on 2026-07-20.
+
+   The token in use has since been given more than this table: among others,
+   `Account / Workers Scripts / Edit` and `Zone / Workers Routes / Edit`
+   (2026-12-08), which the failover Worker's deploy needs. To change its
+   permissions, use **Edit** on the token, never **Roll**: Edit keeps the
+   token's value, Roll replaces it and DDNS stops until the Pi has the new
+   one.
 
 2. **Look up the zone and record IDs** so the script knows what to update.
    Any machine with the token works; example uses the Pi:
