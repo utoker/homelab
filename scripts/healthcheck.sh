@@ -3,8 +3,12 @@
 # homelab-healthcheck.timer. Pings only when the whole chain is healthy:
 #   1. a reading landed in the last $FRESH_S seconds (proves the sensors, the
 #      agent, airmon-server and the /srv/data SSD are all working);
-#   2. https://airmon.utoker.com answers through Cloudflare (proves DNS, the
-#      Cloudflare proxy, the router port-forward and Caddy).
+#   2. https://airmon.utoker.com answers through Cloudflare, and the answer
+#      is the Pi's own (proves DNS, the Cloudflare proxy, the router
+#      port-forward and Caddy). Since 2026-12-08 a Cloudflare Worker answers
+#      at that address from airmon's cloud replica when the Pi does not, so a
+#      200 alone proves nothing: the replica's answers carry an
+#      X-Airmon-Source header, and one of those counts as a failure here.
 #
 # On failure it posts the reason to the check's /log endpoint, which records it
 # without changing state. healthchecks.io alerts once pings stop for longer
@@ -39,8 +43,14 @@ fi
 # request leaves the house and comes back in through the router. If a LAN
 # split-horizon rewrite (docs/dns-lan.md) is ever applied to the Pi itself,
 # this stops exercising the public path.
-code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "$PUBLIC_URL" || true)
-[[ $code == 200 ]] || problems+=("public $PUBLIC_URL returned ${code:-no response}")
+# The response headers, then the status code on a last line of its own.
+public=$(curl -sS -m 15 -o /dev/null -D - -w '\n%{http_code}' "$PUBLIC_URL" || true)
+code=${public##*$'\n'}
+if [[ $code != 200 ]]; then
+    problems+=("public $PUBLIC_URL returned ${code:-no response}")
+elif grep -qi '^x-airmon-source:' <<<"$public"; then
+    problems+=("public $PUBLIC_URL was answered by the cloud replica, not by the Pi")
+fi
 
 if (( ${#problems[@]} == 0 )); then
     curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL_AIRMON"
